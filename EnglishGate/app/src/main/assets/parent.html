@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>英语解锁 · 家长端</title>
+<style>body{background:#edf5f2;color:#133e3d;font:17px system-ui;max-width:420px;margin:6vh auto;padding:20px}section{background:white;border-radius:24px;padding:24px}input,button{box-sizing:border-box;width:100%;border-radius:14px;border:1px solid #bdd8d3;padding:15px;font:inherit;margin:6px 0}button{background:#086a5e;color:white}button:last-child{background:#9d4621}small{color:#496666}progress{width:100%;accent-color:#107768}h1{font-size:26px}</style>
+<h1>今日口语 · 家长端</h1><section>
+<input id="key" type="password" placeholder="平板显示的配对密钥" autocomplete="off">
+<button onclick="send('status')">连接并刷新</button>
+<h2 id="info" aria-live="polite">等待连接</h2><progress id="bar" max="1800000" value="0"></progress>
+<p id="state"></p>
+<button onclick="send('auto')">满 30 分钟解除固定</button>
+<button onclick="send('hold')">达标后继续保持固定</button>
+<button onclick="if(confirm('今天允许提前退出学习？'))send('open')">今天提前放行</button></section>
+<p><small>仅在学习页打开且私网连通时有效。已经退出固定的平板需要在本机重新固定。请勿分享密钥。</small></p>
+<script>
+async function send(mode){
+ const info=document.querySelector('#info'),state=document.querySelector('#state');
+ state.textContent='';info.textContent='连接中…';
+ try{
+ const res=await fetch('/'+mode,{method:'POST',headers:{'X-Parent':document.querySelector('#key').value.trim()},signal:AbortSignal.timeout(6000)});
+ if(!res.ok)throw Error('请检查配对密钥与地址');
+ const v=await res.json();
+ document.querySelector('#bar').value=v.ms;
+ info.textContent=Math.floor(v.ms/60000)+' 分 '+Math.floor(v.ms/1000%60)+' 秒 / 30 分';
+ state.textContent=({hold:'保持固定',auto:'达标放行',open:'今天放行'})[v.mode]+' · '+(v.pin?'系统已固定':'系统未固定');
+ }catch(e){info.textContent=e.message||'未连接'}
+}
+</script></html>
