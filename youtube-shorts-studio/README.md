@@ -13,7 +13,7 @@ Cloud-first project for creating original YouTube Shorts, rendering vertical vid
 
 ## Important launch limitations
 
-This repository is a starter project, not yet a complete publishing service. You must create a Google Cloud project, enable YouTube Data API v3 and YouTube Analytics API, configure OAuth consent and a Desktop/Web OAuth client, and authorize your own channel. Never commit OAuth secrets or tokens. Use GitHub Actions Secrets or a secure runtime secret store.
+The draft production workflow is operational; live publishing and analytics remain unconfigured. You must create a Google Cloud project, enable YouTube Data API v3 and YouTube Analytics API, configure OAuth consent and a Desktop/Web OAuth client, and authorize your own channel. Never commit OAuth secrets or tokens. Use GitHub Actions Secrets or a secure runtime secret store.
 
 YouTube API uploads can be subject to project verification/audit requirements and quota policy. The project starts in draft-only mode. Public publishing should only be enabled after the owner configures OAuth, reviews the generated video/metadata and deliberately enables the publishing workflow. A scheduled workflow must not publish automatically until the channel owner has explicitly enabled that behavior and all applicable YouTube requirements are met.
 
@@ -28,9 +28,9 @@ The YouTube Data API supports video uploads through videos.insert and OAuth scop
 
 ## Cost-conscious architecture
 
-- GitHub Actions: tests, planning, scheduled metrics sync; free quota is limited.
+- GitHub Actions: tests, planning, scheduled video draft rendering; free quota/availability is limited. Metrics sync is not yet scheduled.
 - FFmpeg: free open-source rendering.
-- AI script/voice/video providers: optional adapters; many have usage charges or limits. Mock mode works without keys.
+- Original AI-authored lesson scripts, Pillow typography and local FFmpeg/flite synthetic narration require no paid video or speech API. Optional providers may have usage charges or limits.
 - Store only metadata and small artifacts in Git; keep video files in external storage/artifact storage, not the repository.
 
 ## Safety and rights
@@ -39,4 +39,7 @@ Use original or licensed assets and music. Do not scrape YouTube, fake engagemen
 
 ## Status
 
-Initial foundation only. No OAuth credentials, channel connection, rendering provider, upload or analytics job has been configured yet.
+- Production workflow `.github/workflows/shorts-production.yml` runs daily at 00:19 UTC (08:19 UTC+8), renders three original lesson drafts, and uploads a short-lived GitHub artifact. Manual workflow runs are available. A finite catalogue is replenished separately; rendering fails closed when exhausted rather than repeating lessons.
+- Cloud rendering and CI tests have passed. The draft format is animated text cards with synthetic speech, not photorealistic generated footage.
+- This repository is public: draft artifacts must contain only material safe to disclose. Never store credentials, personal channel analytics or private footage in commits or public artifacts.
+- Deployment still requires a Google Cloud project, OAuth consent and channel-owner authorization, expected `YOUTUBE_CHANNEL_ID`, secure credentials, and explicit audience/privacy settings. Do not use the example OAuth web app as a production credential store. Live upload and analytics have not been tested or scheduled; no videos have been published.
