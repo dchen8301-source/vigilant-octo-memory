@@ -5,7 +5,6 @@ import argparse
 import datetime as dt
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -155,11 +154,14 @@ def publish_batch(root, state_path=None, *, execute=False, approve=False, privac
                 if not VIDEO_ID.fullmatch(video_id):
                     raise ValueError("上传响应缺少有效视频ID")
                 record.update(status="uploaded", video_id=video_id,
+                              privacy=result.get("privacy", "unknown"),
                               uploaded_at=dt.datetime.now(dt.timezone.utc).isoformat())
                 _write_private(path, state)
             except Exception:
                 raise RuntimeError("上传结果未确认，已停止；请核对频道，不要直接重传") from None
             uploaded += 1
+            if record["privacy"] != privacy:
+                raise RuntimeError("YouTube 返回的隐私设置与要求不符；已记录上传并停止后续发布")
         return {"mode": "upload", "uploaded": uploaded, "skipped": skipped, "privacy_requested": privacy}
 
 
