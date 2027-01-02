@@ -1,0 +1,1 @@
+web: gunicorn shorts_studio.oauth_web:app
