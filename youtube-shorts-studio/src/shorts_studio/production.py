@@ -39,11 +39,30 @@ LESSONS = [
 START = dt.date(2027, 1, 2)
 W, H = 1080, 1920
 
-def daily_lessons(day, count=3, offset=0):
+def load_catalogue():
+    extra_path = Path(__file__).with_name("lessons_extra.json")
+    extra = json.loads(extra_path.read_text(encoding="utf-8")) if extra_path.exists() else []
+    if not isinstance(extra, list):
+        raise ValueError("Additional catalogue must be a list")
+    catalogue = list(LESSONS) + extra
+    ids = set()
+    import re
+    for row in catalogue:
+        if not isinstance(row, (list, tuple)) or len(row) != 11 or not all(isinstance(x, str) and x.strip() for x in row):
+            raise ValueError("Each lesson requires 11 nonempty text fields")
+        if not re.fullmatch(r"[a-z0-9-]{1,80}", row[0]) or row[0] in ids:
+            raise ValueError("Unsafe or duplicate lesson ID")
+        if any(len(x)>160 for x in row):
+            raise ValueError("Lesson field is too long")
+        ids.add(row[0])
+    return catalogue
+
+def daily_lessons(day, count=3, offset=0, catalogue=None):
     if not 1 <= count <= 3:
         raise ValueError("count must be 1 to 3")
     block = max(0, (day - START).days) * 3 + offset
-    return LESSONS[block:block+count]
+    catalogue = load_catalogue() if catalogue is None else catalogue
+    return catalogue[block:block+count]
 
 def run(args, cwd=None):
     subprocess.run(args, cwd=cwd, check=True, capture_output=True)
