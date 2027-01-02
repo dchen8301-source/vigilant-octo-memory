@@ -43,3 +43,11 @@ Use original or licensed assets and music. Do not scrape YouTube, fake engagemen
 - Cloud rendering and CI tests have passed. The draft format is animated text cards with synthetic speech, not photorealistic generated footage.
 - This repository is public: draft artifacts must contain only material safe to disclose. Never store credentials, personal channel analytics or private footage in commits or public artifacts.
 - Deployment still requires a Google Cloud project, OAuth consent and channel-owner authorization, expected `YOUTUBE_CHANNEL_ID`, secure credentials, and explicit audience/privacy settings. Do not use the example OAuth web app as a production credential store. Live upload and analytics have not been tested or scheduled; no videos have been published.
+
+## Batch operations (new)
+
+- `python -m shorts_studio.operations batch --root output/production`: offline preflight, no API calls.
+- `python -m shorts_studio.operations check-channel`: owner-authorized channel identity check, no upload.
+- Explicit `--execute --approve-batch --privacy private` with a persistent private journal and first-time `--initialize` enables a controlled upload test after configuration. Retries only resumable chunks; after uncertain completion, stop and reconcile before further uploads. Duplicate lesson IDs are skipped; altered video bytes under an existing ID are refused.
+- `python -m shorts_studio.operations feedback --state /private/shorts-state.json --report /private/feedback.json`: private report over the first seven complete Pacific reporting days for publicly uploaded videos, after allowing a reporting delay. Recommendations require at least three usable videos with 100 engaged views each. Recommendations are hypotheses; no automatic strategy or deletion is enabled.
+- See [CONNECT_CHANNEL.md](CONNECT_CHANNEL.md) for official one-time authorization without deploying an additional web server. The live publish/feedback pipeline requires a private persistent state store, authorized OAuth credentials, owner approval and real end-to-end verification before scheduling. The public-repository production workflow remains draft-only.
