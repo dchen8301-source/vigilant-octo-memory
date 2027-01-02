@@ -1,0 +1,71 @@
+name: Shorts channel check
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/shorts-channel-check.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'dchen8301-source/vigilant-octo-memory'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify OAuth, channel and Analytics without publishing
+        shell: python
+        env:
+          CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+        run: |
+          import datetime as dt
+          import json, os, sys
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError
+
+          def fail(reason):
+              sys.exit("Check failed: " + reason)
+
+          def get(key):
+              value = os.environ.get(key, "").strip()
+              if not value:
+                  fail("Missing YOUTUBE_" + key)
+              return value
+
+          def read(stage, request):
+              try:
+                  with urlopen(request, timeout=20) as response:
+                      return json.load(response)
+              except HTTPError as err:
+                  fail(stage + " HTTP " + str(err.code))
+              except Exception:
+                  fail(stage + " network or response error")
+
+          expected = get("CHANNEL_ID")
+          form = dict(client_id=get("CLIENT_ID"), client_secret=get("CLIENT_SECRET"),
+                      refresh_token=get("REFRESH_TOKEN"), grant_type="refresh_token")
+          data = read("OAuth", Request("https://oauth2.googleapis.com/token",
+                                      data=urlencode(form).encode()))
+          if not data.get("access_token"):
+              fail("No access token")
+          print("OAuth refresh OK")
+          headers = {"Authorization": "Bearer " + data["access_token"]}
+          url = "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true"
+          result = read("Channel", Request(url, headers=headers))
+          if [item.get("id") for item in result.get("items", [])] != [expected]:
+              fail("Channel mismatch or missing channel")
+          print("Channel match OK")
+          day = (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=7)).isoformat()
+          query = urlencode(dict(ids="channel==MINE", startDate=day, endDate=day, metrics="views"))
+          report = read("Analytics", Request("https://youtubeanalytics.googleapis.com/v2/reports?" + query, headers=headers))
+          if not report.get("columnHeaders"):
+              fail("Unexpected Analytics response")
+          print("Analytics read OK")
+          if data.get("scope"):
+              if "https://www.googleapis.com/auth/youtube.upload" not in data["scope"].split():
+                  fail("Upload scope missing")
+              print("Upload scope present; no upload attempted")
+          else:
+              print("Scope list unavailable; no upload attempted")
