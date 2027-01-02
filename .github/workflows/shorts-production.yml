@@ -1,6 +1,9 @@
 name: Shorts draft production
 
 on:
+  push:
+    paths:
+      - ".github/workflows/shorts-production.yml"
   workflow_dispatch:
     inputs:
       sample:
