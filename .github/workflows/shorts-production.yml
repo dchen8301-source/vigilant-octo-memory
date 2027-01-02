@@ -1,0 +1,52 @@
+name: Shorts draft production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Render the first sample batch instead of today's new lessons"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "19 0 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shorts-draft-production
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: youtube-shorts-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install free rendering tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install "Pillow>=10,<13"
+          ffmpeg -hide_banner -filters 2>&1 | grep flite
+      - name: Make three drafts (no upload)
+        env:
+          SAMPLE: ${{ inputs.sample }}
+        run: |
+          if [ "$SAMPLE" = "true" ]; then
+            python src/shorts_studio/production.py --sample --count 3
+          else
+            python src/shorts_studio/production.py --count 3
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shorts-drafts-${{ github.run_id }}
+          path: youtube-shorts-studio/output/production
+          retention-days: 3
+          if-no-files-found: error
