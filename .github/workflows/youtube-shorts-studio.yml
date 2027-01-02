@@ -4,12 +4,12 @@ on:
   push:
     paths:
       - "youtube-shorts-studio/**"
+      - ".github/workflows/youtube-shorts-studio.yml"
   pull_request:
     paths:
       - "youtube-shorts-studio/**"
+      - ".github/workflows/youtube-shorts-studio.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "17 0 * * *"
 
 permissions:
   contents: read
