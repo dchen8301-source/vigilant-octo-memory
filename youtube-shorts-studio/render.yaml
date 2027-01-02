@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: youtube-shorts-studio-oauth
+    runtime: python
+    plan: free
+    buildCommand: pip install -e ".[youtube]" && pip install gunicorn flask
+    startCommand: gunicorn shorts_studio.oauth_web:app
+    envVars:
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
