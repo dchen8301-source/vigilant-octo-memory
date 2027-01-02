@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials*.json
+token*.json
+*refresh_token*
+*.mp4
+*.wav
+*.mp3
+output/
+outputs/
+artifacts/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
