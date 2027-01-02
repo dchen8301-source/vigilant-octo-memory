@@ -1,0 +1,104 @@
+name: YouTube read-only channel check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/youtube-channel-check.yml"
+
+permissions: {}
+
+concurrency:
+  group: youtube-channel-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify OAuth refresh and channel identity (no upload)
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          def fail(message):
+              print("::error::" + message)
+              sys.exit(1)
+
+          names = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET",
+                   "YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CHANNEL_ID")
+          values = {name: os.environ.get(name, "").strip() for name in names}
+          missing = [name for name in names if not values[name]]
+          if missing:
+              fail("Missing secret name(s): " + ", ".join(missing))
+          print("All four required secret names have nonempty values.")
+
+          token_request = urllib.request.Request(
+              "https://oauth2.googleapis.com/token",
+              data=urllib.parse.urlencode({
+                  "client_id": values["YOUTUBE_CLIENT_ID"],
+                  "client_secret": values["YOUTUBE_CLIENT_SECRET"],
+                  "refresh_token": values["YOUTUBE_REFRESH_TOKEN"],
+                  "grant_type": "refresh_token",
+              }).encode("utf-8"),
+              headers={"Content-Type": "application/x-www-form-urlencoded"},
+              method="POST")
+          try:
+              with urllib.request.urlopen(token_request, timeout=25) as response:
+                  token_data = json.load(response)
+          except urllib.error.HTTPError as exc:
+              try:
+                  error = json.load(exc).get("error", "")
+              except Exception:
+                  error = ""
+              safe_errors = {"invalid_grant", "invalid_client", "unauthorized_client",
+                             "invalid_request", "invalid_scope", "access_denied"}
+              fail("OAuth refresh failed, HTTP " + str(exc.code) +
+                   (": " + error if error in safe_errors else ""))
+          except Exception:
+              fail("OAuth refresh request failed; no credential details logged.")
+
+          access_token = token_data.get("access_token")
+          if not isinstance(access_token, str) or not access_token:
+              fail("OAuth refresh did not return an access token.")
+          # Subsequent output never includes token data or private channel metadata.
+          print("OAuth refresh succeeded.")
+          scopes = token_data.get("scope", "")
+          if isinstance(scopes, str) and scopes:
+              granted_scopes = set(scopes.split())
+              if "https://www.googleapis.com/auth/youtube.upload" not in granted_scopes:
+                  fail("YouTube upload permission is missing from the returned scope list.")
+              print("YouTube upload scope is present (no upload attempted).")
+          else:
+              print("Refresh response did not include scopes; upload scope not independently verified.")
+
+          request = urllib.request.Request(
+              "https://www.googleapis.com/youtube/v3/channels?part=id&mine=true",
+              headers={"Authorization": "Bearer " + access_token},
+              method="GET")
+          try:
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  channel_data = json.load(response)
+          except urllib.error.HTTPError as exc:
+              fail("Read-only channels.list failed, HTTP " + str(exc.code))
+          except Exception:
+              fail("Channel identity request failed; no private response logged.")
+
+          actual = {item.get("id") for item in channel_data.get("items", [])}
+          if actual != {values["YOUTUBE_CHANNEL_ID"]}:
+              fail("Authorized channel does not uniquely match configured channel ID.")
+          print("PASS: Authorized channel matches the configured ID. No uploads were performed.")
+          PY
