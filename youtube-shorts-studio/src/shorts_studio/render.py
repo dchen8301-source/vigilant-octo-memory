@@ -8,11 +8,11 @@ from pathlib import Path
 
 def render_color_draft(output: str, seconds: int = 30, text: str = "Original Shorts draft") -> str:
     """Render a simple vertical placeholder video; replace with licensed visuals/TTS for production."""
+    if not 5 <= seconds <= 60:
+        raise ValueError("seconds must be between 5 and 60")
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("未找到 FFmpeg。请在云端 runner 安装 FFmpeg。")
-    if not 5 <= seconds <= 60:
-        raise ValueError("seconds must be between 5 and 60")
     target = Path(output)
     target.parent.mkdir(parents=True, exist_ok=True)
     safe_text = text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
