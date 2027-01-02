@@ -11,7 +11,9 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube.readonly",
 ]
 app = Flask(__name__)
-app.secret_key = os.environ.get("SESSION_SECRET", "replace-this-before-deploy")
+app.secret_key = os.environ.get("SESSION_SECRET")
+if not app.secret_key or len(app.secret_key) < 32:
+    raise RuntimeError("Set a random SESSION_SECRET of at least 32 characters before deployment.")
 app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
 
@@ -33,14 +35,13 @@ def make_flow(state=None):
 @app.get("/")
 def home():
     return jsonify({"service": "YouTube Shorts Studio OAuth", "status": "ready",
-                    "connected": bool(session.get("credentials")),
+                    "connected": False,
                     "publishing_enabled": False})
 
 
 @app.get("/connect")
 def connect():
-    flow = make_flow()
-    url, state = flow.authorization_url(
+    # This prototype must not accept unrestricted public connections.\n    if os.getenv("OAUTH_DEMO_ENABLED", "false").lower() != "true":\n        return "OAuth demo disabled until secure token storage and access control are configured.", 503\n    flow = make_flow()\n    url, state = flow.authorization_url(
         access_type="offline", include_granted_scopes="true", prompt="consent"
     )
     session["oauth_state"] = state
@@ -49,7 +50,7 @@ def connect():
 
 @app.get("/oauth2/callback")
 def callback():
-    state = session.get("oauth_state")
+    if os.getenv("OAUTH_DEMO_ENABLED", "false").lower() != "true":\n        return "OAuth demo disabled.", 503\n    state = session.pop("oauth_state", None)
     if not state or request.args.get("state") != state:
         return "OAuth state verification failed. Restart /connect.", 400
     flow = make_flow(state)
@@ -58,9 +59,9 @@ def callback():
     # Store credentials in server-side secret storage in production; session storage is intentionally
     # not used for refresh tokens. This starter only confirms OAuth and requires secure persistence
     # to be configured before upload/analytics features can run.
-    session["oauth_connected"] = True
+    session["oauth_test_completed"] = True
     session["oauth_expiry"] = creds.expiry.isoformat() if creds.expiry else None
-    return jsonify({"connected": True,
+    return jsonify({"connected": False, "authorization_test_completed": True,
                     "message": "Google authorization completed. Configure secure token persistence before enabling uploads.",
                     "refresh_token_received": bool(creds.refresh_token),
                     "publishing_enabled": False})
