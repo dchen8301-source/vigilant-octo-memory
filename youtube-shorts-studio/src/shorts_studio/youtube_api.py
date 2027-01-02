@@ -66,8 +66,8 @@ def upload_video(path: str, title: str, description: str, privacy: str = "privat
     )
     response = None
     while response is None:
-        _, response = request.next_chunk()
-    return {"video_id": response["id"], "privacy": privacy}
+        _, response = request.next_chunk(num_retries=3)
+    return {"video_id": response["id"], "privacy": response.get("status", {}).get("privacyStatus", "unknown")}
 
 
 def fetch_channel_analytics(start_date: str, end_date: str) -> list[dict]:
